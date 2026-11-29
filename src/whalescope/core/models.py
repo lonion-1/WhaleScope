@@ -1,5 +1,5 @@
 # Copyright (c) 2026 EazyWhale (https://github.com/lonion-1)
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Kontrak Data Utama (Core-First Models) untuk seluruh lapisan WhaleScope.
 Modul ini dilarang mengimpor lapisan field, translators, atau output agar bebas circular import.
 """
