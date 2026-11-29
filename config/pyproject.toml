@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=75.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "whalescope"
+version = "0.1.0"
+description = "Pagar kedua OSINT: pengejar rantai redirect dalam & auditor konten target berbasis Python 3.14+"
+readme = "README.md"
+requires-python = ">=3.14"
+license = { text = "AGPL-3.0-or-later" }
+authors = [
+    { name = "EazyWhale", url = "https://github.com/lonion-1" }
+]
+dependencies = [
+    "httpx[http2]>=0.28.0",
+    "curl-cffi>=0.10.0",
+    "selectolax>=0.3.28",
+    "beautifulsoup4>=4.13.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+]
+
+[project.scripts]
+whalescope = "whalescope.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
