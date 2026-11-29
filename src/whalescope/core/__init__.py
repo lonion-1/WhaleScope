@@ -1,5 +1,5 @@
 # Copyright (c) 2026 EazyWhale (https://github.com/lonion-1)
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Lapisan 3 (Core-First): Kontrak data, Gatekeeper 4-Pillar, dan Runner utama."""
 
 from __future__ import annotations
