@@ -1,0 +1,91 @@
+[meta]
+enabled = true
+label = "Situs Komik Ilegal & Sarang Iklan Judol"
+min_pillars = 2
+min_illegal_score = 7
+veto_legal_threshold = 6
+
+# ===ID/id===
+[categories.comic]
+label = "Komik / Manhwa / Manga Indonesia"
+strong = [
+    "baca komik",
+    "baca manhwa",
+    "baca manga",
+    "komik bahasa indonesia",
+    "manhwa indo",
+    "manga sub indo",
+    "komikcast",
+    "kiryuu",
+    "shinigami",
+]
+medium = [
+    "chapter terbaru",
+    "daftar komik",
+    "manhua",
+    "webtoon indo",
+    "update chapter",
+]
+weak = [
+    "chapter",
+    "episode",
+    "genre",
+    "bookmark",
+]
+negative = [
+    "webtoon resmi",
+    "gramedia",
+    "elex media",
+    "m&c!",
+    "mangaplus",
+]
+domain_hints = ["komik", "manhwa", "manga", "manhua", "toon", "scan"]
+mirror_patterns = ["(?:komik|manhwa|manga|toon|scan)[0-9]{1,3}"]
+high_risk_tlds = [".xyz", ".site", ".online", ".icu", ".my.id"]
+url_paths = ["/(?:chapter|ch|baca|read|komik|manga|manhwa)/"]
+dom_signatures = ["next chapter", "prev chapter", "chapter selanjutnya", "daftar chapter"]
+ad_markers = ["slot", "gacor", "togel", "rtp", "maxwin", "bonus", "daftar"]
+outbound_ratio_threshold = 0.35
+min_score = 7
+curate_score = 10
+
+# ===GLOBAL/en===
+[categories.comic]
+label = "Scanlation / Pirated Manga"
+strong = [
+    "read manga online",
+    "read manhwa free",
+    "scanlation",
+    "raw manga",
+]
+medium = [
+    "latest chapter",
+    "manga reader",
+]
+weak = [
+    "chapter",
+    "volume",
+]
+negative = [
+    "viz media",
+    "shueisha",
+    "kodansha",
+    "official publisher",
+]
+min_score = 7
+curate_score = 10
+
+# Konfigurasi Harvester Independen untuk Target Komik
+[harvester]
+enabled = true
+kind = "comic"
+sites_per_run = 25
+max_sites = 90
+verify_per_run = 8
+verify_hits = 6
+deep_pages = 2
+parole_days = 30
+reject_recheck_days = 30
+chapter_path_regex = "/(?:chapter|ch|baca|read|komik|manga|manhwa)[-/a-z0-9_]+"
+redirect_param_keys = ["url", "u", "target", "dest", "to", "go", "redir", "link"]
+seeds = []
