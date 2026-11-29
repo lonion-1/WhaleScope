@@ -1,0 +1,44 @@
+# Tahap Akhir (Slow-Lane): Pemantauan Certificate Transparency (crt.sh & sejenisnya)
+# Dijalankan paling akhir setelah pengejaran aktif selesai agar tidak menyita budget utama.
+
+[ct]
+enabled = true
+batch_per_run = 4
+max_entries_per_query = 300
+max_age_days = 90
+timeout_sec = 35.0
+min_interval_sec = 2.0
+min_candidate_score = 4
+
+[providers.crt_sh]
+enabled = true
+kind = "crtsh_json"
+url_template = "https://crt.sh/?q={query}&output=json&exclude=expired&deduplicate=Y"
+
+[providers.certspotter]
+enabled = false
+kind = "certspotter_json"
+url_template = "https://api.certspotter.com/v1/issuances?domain={query}&include_subdomains=true&expand=dns_names"
+
+# ===ID/id===
+[queries.ID_id]
+hl = "id"
+gl = "ID"
+patterns = [
+    "%slot%.%",
+    "%gacor%.%",
+    "%togel%.%",
+    "%maxwin%.%",
+    "%pinjol%.%",
+    "%komik%.%",
+    "%nonton%.%",
+]
+
+# ===GLOBAL/en===
+[queries.GLOBAL_en]
+hl = "en"
+gl = "US"
+patterns = [
+    "%casino%.%",
+    "%bet88%.%",
+]
