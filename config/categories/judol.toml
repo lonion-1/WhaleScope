@@ -1,0 +1,104 @@
+[meta]
+enabled = true
+label = "Perjudian Online (Judol)"
+min_pillars = 2
+min_illegal_score = 7
+veto_legal_threshold = 6
+
+# ===ID/id===
+[categories.judol]
+label = "Judol Indonesia"
+strong = [
+    "slot gacor",
+    "situs slot",
+    "judi online",
+    "bandar togel",
+    "togel online",
+    "link alternatif",
+    "rtp live",
+    "rtp slot",
+    "deposit pulsa tanpa potongan",
+    "pragmatic play",
+    "pg soft",
+    "mahjong ways",
+    "zeus gacor",
+    "sbobet",
+]
+medium = [
+    "maxwin",
+    "scatter hitam",
+    "pola gacor",
+    "bocoran rtp",
+    "bonus new member",
+    "withdraw cepat",
+    "depo 10k",
+    "akun pro",
+]
+weak = [
+    "daftar",
+    "login",
+    "promo",
+    "bonus",
+    "jackpot",
+    "livechat",
+]
+negative = [
+    "pemberantasan judi online",
+    "satgas judol",
+    "blokir situs judi",
+    "bahaya judi online",
+    "kecanduan judi",
+    "ditangkap polisi",
+    "komdigi",
+    "ppatk",
+    "bareskrim",
+]
+domain_hints = ["slot", "gacor", "togel", "maxwin", "judol", "sbobet", "zeus", "jp88", "bet88"]
+mirror_patterns = ["(?:link|alt|login|vip|pro|88|777|99)"]
+high_risk_tlds = [".xyz", ".top", ".vip", ".club", ".icu", ".click", ".bet", ".casino"]
+url_paths = ["/(?:daftar|register|login|rtp|promo|deposit|withdraw|livechat)"]
+dom_signatures = ["rtp slot", "provider slot", "metode deposit", "bank online", "e-wallet"]
+ad_markers = ["banner", "gif", "promo", "bonus", "daftar sekarang"]
+outbound_ratio_threshold = 0.45
+min_score = 7
+curate_score = 11
+
+# ===GLOBAL/en===
+[categories.judol]
+label = "Online Gambling (Global)"
+strong = [
+    "online casino",
+    "sportsbook",
+    "live dealer",
+    "slot machine",
+    "free spins",
+    "crypto casino",
+]
+medium = [
+    "wagering",
+    "jackpot",
+    "betting odds",
+    "welcome bonus",
+]
+weak = [
+    "deposit",
+    "withdraw",
+    "vip",
+]
+negative = [
+    "gambling addiction",
+    "responsible gaming helpline",
+    "regulatory enforcement",
+]
+min_score = 8
+curate_score = 12
+
+# Konfigurasi Harvester Independen untuk Target Judol / Rotator / Click-Gate
+[harvester]
+enabled = true
+kind = "judol_gate"
+sites_per_run = 25
+max_sites = 120
+deep_pages = 2
+probe_paths = ["/login", "/daftar", "/register", "/rtp"]
+cta_keywords = ["login", "daftar", "masuk", "claim", "klaim", "link alternatif", "rtp", "main"]
