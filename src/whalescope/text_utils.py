@@ -1,5 +1,5 @@
 # Copyright (c) 2026 EazyWhale (https://github.com/lonion-1)
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Utilitas Normalisasi Teks, Anti-Obfuskasi, & Validasi Domain Aman (Python 3.14+)."""
 
 from __future__ import annotations
