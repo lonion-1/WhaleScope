@@ -1,0 +1,2 @@
+selectolax
+curl_cffi>=0.10
