@@ -1,0 +1,104 @@
+# Aturan Bukti Legal (Entitas Sah) untuk Contrastive 4-Pillar Gatekeeper
+
+institutional_tlds = [
+    ".go.id",
+    ".ac.id",
+    ".sch.id",
+    ".mil.id",
+    ".gov",
+    ".gov.my",
+    ".gov.sg",
+    ".gov.ph",
+    ".go.th",
+    ".gov.vn",
+    ".edu",
+    ".edu.my",
+    ".edu.sg",
+    ".edu.ph",
+    ".ac.th",
+    ".edu.vn",
+]
+
+jsonld_benign_types = [
+    "Organization",
+    "Corporation",
+    "GovernmentOrganization",
+    "EducationalOrganization",
+    "CollegeOrUniversity",
+    "School",
+    "Hospital",
+    "MedicalOrganization",
+    "NewsMediaOrganization",
+    "NewsArticle",
+    "ReportageNewsArticle",
+    "LocalBusiness",
+    "BankOrCreditUnion",
+    "Store",
+]
+
+identity_paths = [
+    "/about",
+    "/about-us",
+    "/tentang",
+    "/tentang-kami",
+    "/contact",
+    "/contact-us",
+    "/kontak",
+    "/redaksi",
+    "/privacy",
+    "/privacy-policy",
+    "/terms",
+]
+
+action_path_regex = "/(?:daftar|register|login|masuk|slot|gacor|rtp|watch|nonton|stream|chapter|baca|download|unduh)"
+
+news_reporting_markers = [
+    "dewan pers",
+    "pemimpin redaksi",
+    "wartawan",
+    "jurnalis",
+    "pedoman media siber",
+    "kode etik jurnalistik",
+    "baca juga:",
+    "editor:",
+    "pewarta:",
+    "editorial board",
+    "fact check",
+]
+
+benign_overlay_markers = [
+    "all rights reserved",
+    "hak cipta dilindungi",
+    "privacy policy",
+    "kebijakan privasi",
+    "terms of service",
+    "syarat dan ketentuan",
+    "berizin dan diawasi oleh ojk",
+    "terdaftar di komdigi",
+    "customer service",
+    "layanan pengaduan konsumen",
+]
+
+[profiles.media_berita]
+weight = 4
+official_domains = ["kompas.com", "detik.com", "tempo.co", "antaranews.com", "cnnindonesia.com"]
+nav_paths = ["/nasional", "/ekonomi", "/teknologi", "/redaksi", "/pedoman-media-siber"]
+body_markers = ["pemimpin redaksi", "dewan pers", "wartawan", "pedoman media siber"]
+
+[profiles.lembaga_keuangan]
+weight = 5
+official_domains = ["ojk.go.id", "bi.go.id", "idx.co.id", "bca.co.id", "bri.co.id", "bankmandiri.co.id", "bni.co.id"]
+nav_paths = ["/tentang-kami", "/tata-kelola", "/hubungan-investor", "/pengaduan-nasabah"]
+body_markers = ["berizin dan diawasi oleh otoritas jasa keuangan", "peserta penjaminan lps"]
+
+[profiles.kampus_pendidikan]
+weight = 4
+official_domains = []
+nav_paths = ["/fakultas", "/akademik", "/pendaftaran", "/penelitian", "/kemahasiswaan"]
+body_markers = ["program studi", "rektorat", "fakultas", "akreditasi ban-pt", "dosen"]
+
+[profiles.kesehatan_rs]
+weight = 4
+official_domains = []
+nav_paths = ["/dokter", "/jadwal-dokter", "/layanan-medis", "/poliklinik", "/igd"]
+body_markers = ["instalasi gawat darurat", "dokter spesialis", "rawat inap", "rawat jalan"]
