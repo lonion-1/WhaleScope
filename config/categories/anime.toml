@@ -1,0 +1,56 @@
+[meta]
+enabled = true
+label = "Streaming Anime Ilegal & Sarang Iklan"
+min_pillars = 2
+min_illegal_score = 7
+veto_legal_threshold = 6
+
+# ===ID/id===
+[categories.anime]
+label = "Anime Sub Indo Ilegal"
+strong = [
+    "nonton anime sub indo",
+    "download anime batch",
+    "samehadaku",
+    "otakudesu",
+    "oploverz",
+    "kuramanime",
+    "kusonime",
+]
+medium = [
+    "episode terbaru sub indo",
+    "anime ongoing",
+    "batch 720p",
+    "resolusi 1080p",
+]
+weak = [
+    "anime",
+    "episode",
+    "batch",
+    "season",
+]
+negative = [
+    "crunchyroll",
+    "muse indonesia",
+    "ani-one asia",
+    "bilibili",
+]
+domain_hints = ["anime", "otakudesu", "samehadaku", "oploverz", "kurama", "kusonime", "wibu"]
+mirror_patterns = ["(?:anime|otaku|sameha|oploverz)[0-9]{1,3}"]
+high_risk_tlds = [".xyz", ".site", ".online", ".icu", ".tv", ".moe"]
+url_paths = ["/(?:anime|episode|eps|nonton|watch|batch)/"]
+dom_signatures = ["episode selanjutnya", "daftar episode", "link download", "server streaming"]
+ad_markers = ["slot", "gacor", "togel", "rtp", "maxwin", "bonus"]
+outbound_ratio_threshold = 0.35
+min_score = 7
+curate_score = 10
+
+[harvester]
+enabled = true
+kind = "media_stream"
+sites_per_run = 20
+max_sites = 90
+deep_pages = 2
+watch_path_regex = "/(?:anime|episode|eps|nonton|watch|batch)[-/a-z0-9_]+"
+redirect_param_keys = ["url", "u", "target", "dest", "to", "go", "redir", "link"]
+seeds = []
