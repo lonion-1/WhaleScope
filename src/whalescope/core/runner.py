@@ -22,8 +22,8 @@ from ..field.preflight import Preflighter
 from ..field.ua_manager import UAManager
 from ..output.exporter import BlocklistExporter
 from ..output.storage import WhaleScopeStorage
-from ..translators.dom_parser import parse_page_zones
-from ..translators.matcher import MultiCategoryMatcher
+from ..translator.dom_parser import parse_page_zones
+from ..translator.matcher import MultiCategoryMatcher
 from .gatekeeper import decide_gate_verdict, merge_page_zones
 from .models import Deadline, GateVerdict, PageZones, PreflightVerdict, Sighting
 
