@@ -1,0 +1,57 @@
+[meta]
+enabled = true
+label = "Pinjaman Online Ilegal (Pinjol)"
+min_pillars = 2
+min_illegal_score = 7
+veto_legal_threshold = 6
+
+# ===ID/id===
+[categories.pinjol]
+label = "Pinjol Ilegal Indonesia"
+strong = [
+    "pinjaman online langsung cair",
+    "cair dalam 5 menit",
+    "tanpa bi checking",
+    "tanpa jaminan ktp saja",
+    "limit hingga 50 juta",
+    "unduh apk pinjaman",
+    "galbay pinjol",
+]
+medium = [
+    "bunga rendah harian",
+    "tenor fleksibel",
+    "pencairan instan",
+    "dana tunai cepat",
+    "syarat ktp",
+]
+weak = [
+    "pinjaman",
+    "limit",
+    "tenor",
+    "angsuran",
+    "ajukan",
+]
+negative = [
+    "berizin dan diawasi oleh ojk",
+    "daftar pinjol legal ojk",
+    "satgas pasti",
+    "waspada pinjol ilegal",
+]
+domain_hints = ["pinjol", "danacepat", "kreditkilat", "caircepat", "tunai88", "uangcepat"]
+mirror_patterns = ["(?:pinjam|dana|kredit|tunai|cair)[0-9]{1,3}"]
+high_risk_tlds = [".xyz", ".top", ".site", ".online", ".icu", ".vip", ".loan"]
+url_paths = ["/(?:ajukan|apply|loan|pinjam|download-apk|register)"]
+dom_signatures = ["simulasi pinjaman", "jumlah pinjaman", "unggah ktp", "unduh aplikasi"]
+ad_markers = ["langsung cair", "acc 100%", "download apk"]
+outbound_ratio_threshold = 0.50
+min_score = 7
+curate_score = 10
+
+[harvester]
+enabled = true
+kind = "judol_gate"
+sites_per_run = 20
+max_sites = 100
+deep_pages = 2
+probe_paths = ["/ajukan", "/daftar", "/login", "/download"]
+cta_keywords = ["ajukan", "cair", "unduh", "apk", "daftar", "limit"]
