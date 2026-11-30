@@ -38,6 +38,7 @@ jobs:
     timeout-minutes: 330
     env:
       PYTHONUNBUFFERED: "1"
+      PYTHONPATH: "."
     steps:
       - name: Ambil isi repo
         uses: actions/checkout@v4
@@ -157,7 +158,7 @@ jobs:
 
           # Serap kandidat mentah hasil WhaleScout (Candidates/) ke data/Pool/<cat>.jsonl
           if [ -d "_vault_in/Candidates" ]; then
-            python3 - <<'PY'
+            PYTHONPATH="." python3 - <<'PY'
           import json
           import os
           from pathlib import Path
