@@ -84,57 +84,40 @@ jobs:
 
       - name: Siapkan Konfigurasi dari EazyVault
         run: |
-          mkdir -p config/categories data/Pool data/Suspicious data/Archive data/Curated data/state
+          mkdir -p config/whalescope/categories data/Pool data/Suspicious data/Archive data/Curated data/state
 
-          # Salin template bawaan repo jika ada
+          # Salin template bawaan repo jika ada (untuk fallback saat secret tidak tersedia)
           for tpl_dir in config.example config_example example_config examples templates _config; do
-            if [ -d "$tpl_dir" ]; then
-              cp -rn "$tpl_dir"/* config/ 2>/dev/null || cp -r "$tpl_dir"/* config/
+            if [ -d "$tpl_dir/whalescope" ]; then
+              cp -rn "$tpl_dir/whalescope/"* config/whalescope/ 2>/dev/null || cp -r "$tpl_dir/whalescope/"* config/whalescope/
+            elif [ -d "$tpl_dir" ]; then
+              cp -rn "$tpl_dir/"* config/whalescope/ 2>/dev/null || cp -r "$tpl_dir/"* config/whalescope/
             fi
           done
 
-          # Konversi file .example.toml ke .toml jika belum ada
-          for ex in config/*.example.toml *.example.toml; do
-            [ -e "$ex" ] || continue
-            target_name="$(basename "$ex" .example.toml).toml"
-            [ -f "config/$target_name" ] || cp -f "$ex" "config/$target_name"
+          # Konversi file .example.toml bawaan jika belum tertimpa
+          find config/whalescope -name "*.example.toml" -type f | while read -r ex; do
+            target="${ex%.example.toml}.toml"
+            [ -f "$target" ] || mv -f "$ex" "$target"
           done
 
-          # Timpa dengan konfigurasi privat dari EazyVault
-          for vdir in "_vault" "_vault/config" "_vault/_config"; do
-            [ -d "$vdir" ] || continue
-            if [ -d "$vdir/categories" ]; then
-              cp -rf "$vdir/categories/"*.toml config/categories/ 2>/dev/null || true
-            fi
-            for f in "$vdir"/*.toml; do
-              [ -e "$f" ] || continue
-              base="$(basename "$f")"
-              case "$base" in
-                film.toml|porn.toml|comic.toml|anime.toml|judol.toml|scam.toml|warez.toml|sport.toml|sports.toml|pinjol.toml|phishing.toml|forum.toml)
-                  cp -f "$f" "config/categories/$base"
-                  ;;
-                *)
-                  cp -f "$f" "config/$base"
-                  ;;
-              esac
-            done
-          done
+          # Ambil khusus folder whalescope dari EazyVault tanpa mencampur config repo lain
+          if [ -d "_vault/config/whalescope" ]; then
+            cp -rf _vault/config/whalescope/* config/whalescope/
+          elif [ -d "_vault/whalescope" ]; then
+            cp -rf _vault/whalescope/* config/whalescope/
+          fi
 
           rm -rf _vault
 
-          # Pastikan config/whalescope.toml tersedia
-          if [ ! -f "config/whalescope.toml" ]; then
-            FOUND_CFG=$(find . -maxdepth 3 -name "whalescope*.toml" | head -n 1)
-            if [ -n "$FOUND_CFG" ]; then
-              cp -f "$FOUND_CFG" "config/whalescope.toml"
-            else
-              echo "[ERROR] config/whalescope.toml tidak ditemukan!"
-              exit 1
-            fi
+          # Pastikan file config utama & kategori di config/whalescope/ tidak kosong
+          if [ -z "$(find config/whalescope -maxdepth 2 -name '*.toml' -print -quit)" ]; then
+            echo "[ERROR] File konfigurasi .toml di dalam config/whalescope/ tidak ditemukan!"
+            exit 1
           fi
 
-          echo "[INFO] Isi config/: $(ls -1 config)"
-          echo "[INFO] Isi config/categories/: $(ls -1 config/categories)"
+          echo "[INFO] Isi config/whalescope/: $(ls -1 config/whalescope)"
+          echo "[INFO] Isi config/whalescope/categories/: $(ls -1 config/whalescope/categories)"
 
       - name: Pulihkan cache state dan arsip WhaleScope
         uses: actions/cache/restore@v4
