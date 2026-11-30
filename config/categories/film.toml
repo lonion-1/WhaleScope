@@ -1,0 +1,61 @@
+[meta]
+enabled = true
+label = "Streaming Film Bajakan & Sarang Iklan"
+min_pillars = 2
+min_illegal_score = 7
+veto_legal_threshold = 6
+
+# ===ID/id===
+[categories.film]
+label = "Film Bajakan Sub Indo"
+strong = [
+    "nonton film sub indo",
+    "streaming film gratis",
+    "download film sub indo",
+    "lk21",
+    "layarkaca21",
+    "indoxxi",
+    "rebahin",
+    "idlix",
+]
+medium = [
+    "subtitle indonesia",
+    "bluray 1080p",
+    "web-dl",
+    "server streaming",
+    "box office sub indo",
+]
+weak = [
+    "nonton",
+    "film",
+    "trailer",
+    "sinopsis",
+    "genre",
+]
+negative = [
+    "netflix",
+    "disney+ hotstar",
+    "vidio",
+    "bioskop",
+    "cgv",
+    "xxi",
+]
+domain_hints = ["lk21", "layarkaca", "indoxxi", "rebahin", "idlix", "nontonfilm", "dutafilm"]
+mirror_patterns = ["(?:lk21|idlix|rebahin|indoxxi|nonton)[0-9]{1,3}"]
+high_risk_tlds = [".xyz", ".site", ".online", ".icu", ".tv", ".watch", ".mov"]
+url_paths = ["/(?:nonton|watch|movie|film|series|episode|play)/"]
+dom_signatures = ["pilih server", "server 1", "download movie", "subtitle indonesia"]
+ad_markers = ["slot", "gacor", "togel", "rtp", "maxwin", "sbobet", "daftar"]
+outbound_ratio_threshold = 0.35
+min_score = 7
+curate_score = 10
+
+[harvester]
+enabled = true
+kind = "media_stream"
+sites_per_run = 25
+max_sites = 90
+deep_pages = 2
+watch_path_regex = "/(?:nonton|watch|movie|film|series|episode|play)[-/a-z0-9_]+"
+redirect_param_keys = ["url", "u", "target", "dest", "to", "go", "redir", "link"]
+seeds = []
