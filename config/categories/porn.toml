@@ -1,0 +1,83 @@
+[meta]
+enabled = true
+label = "Konten Dewasa & Eksplisit"
+min_pillars = 2
+min_illegal_score = 7
+veto_legal_threshold = 6
+
+# ===ID/id===
+[categories.porn]
+label = "Konten Dewasa Indonesia"
+strong = [
+    "bokep indo",
+    "video dewasa",
+    "nonton bokep",
+    "bokep viral",
+    "jav sub indo",
+    "jilbab viral",
+]
+medium = [
+    "video viral terbaru",
+    "streaming dewasa",
+    "18+ only",
+    "doodstream",
+    "poophd",
+]
+weak = [
+    "dewasa",
+    "18+",
+    "viral",
+    "streaming",
+]
+negative = [
+    "kesehatan reproduksi",
+    "edukasi seksual",
+    "kementerian kesehatan",
+    "undang-undang pornografi",
+]
+domain_hints = ["bokep", "javindo", "dewasa", "xxx", "porn", "dood"]
+mirror_patterns = ["(?:bokep|jav|xxx|indo18)[0-9]{1,3}"]
+high_risk_tlds = [".xyz", ".site", ".online", ".icu", ".vip", ".club", ".xxx", ".adult"]
+url_paths = ["/(?:video|watch|jav|bokep|category/18|tag/viral)"]
+dom_signatures = ["video player", "download video", "durasi", "18+"]
+ad_markers = ["slot", "gacor", "live sex", "cam", "togel"]
+outbound_ratio_threshold = 0.40
+min_score = 7
+curate_score = 10
+
+# ===GLOBAL/en===
+[categories.porn]
+label = "Adult / Explicit Content (Global)"
+strong = [
+    "free porn videos",
+    "xxx videos",
+    "hardcore sex",
+    "live cam girls",
+    "pornhub",
+    "xvideos",
+]
+medium = [
+    "nsfw",
+    "adult video",
+    "erotic",
+]
+weak = [
+    "18+",
+    "adult",
+]
+negative = [
+    "academic study",
+    "child protection",
+]
+min_score = 7
+curate_score = 10
+
+[harvester]
+enabled = true
+kind = "media_stream"
+sites_per_run = 20
+max_sites = 90
+deep_pages = 2
+watch_path_regex = "/(?:video|watch|jav|bokep|play|stream)[-/a-z0-9_]+"
+redirect_param_keys = ["url", "u", "target", "to", "go", "redir", "link"]
+seeds = []
