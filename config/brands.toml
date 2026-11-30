@@ -1,0 +1,23 @@
+# Daftar Merek Resmi & Aturan Permutasi Typosquatting untuk Harvester Phishing
+# Tidak ada hardcode merek di Python; tambah atau ubah daftar ini langsung dari TOML.
+
+[settings]
+enabled = true
+max_variants_per_brand = 28
+dns_concurrency = 24
+probe_concurrency = 8
+default_tlds = [".com", ".co.id", ".id", ".net", ".org", ".xyz", ".site", ".online", ".top"]
+
+[official]
+bca = ["bca.co.id", "klikbca.com", "mybca.bca.co.id"]
+bri = ["bri.co.id", "ib.bri.co.id", "brimo.bri.co.id"]
+mandiri = ["bankmandiri.co.id", "livin.bankmandiri.co.id"]
+bni = ["bni.co.id", "ibank.bni.co.id"]
+bsi = ["bankbsi.co.id"]
+dana = ["dana.id"]
+ovo = ["ovo.id"]
+gopay = ["gopay.co.id", "gojek.com"]
+shopeepay = ["shopee.co.id"]
+telkomsel = ["telkomsel.com", "my.telkomsel.com"]
+bpjs = ["bpjs-kesehatan.go.id", "bpjsketenagakerjaan.go.id"]
+djponline = ["pajak.go.id", "djponline.pajak.go.id"]
