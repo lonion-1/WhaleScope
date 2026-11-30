@@ -1,0 +1,86 @@
+[meta]
+enabled = true
+label = "Phishing & Penyamaran Merek"
+min_pillars = 2
+min_illegal_score = 7
+veto_legal_threshold = 6
+
+# ===ID/id===
+[categories.phishing]
+label = "Phishing Indonesia"
+strong = [
+    "verifikasi akun anda",
+    "akun anda ditangguhkan",
+    "blokir sementara",
+    "masukkan kode otp",
+    "masukkan pin atm",
+    "tarif transaksi baru",
+    "perubahan tarif antar bank",
+    "klaim dana kaget",
+    "bantuan sosial pemerintah",
+]
+medium = [
+    "konfirmasi data",
+    "nomor kartu debit",
+    "cvv",
+    "masa berlaku kartu",
+    "aktivasi ulang",
+    "formulir pengaduan",
+]
+weak = [
+    "login",
+    "masuk",
+    "verifikasi",
+    "otp",
+    "pin",
+]
+negative = [
+    "waspada penipuan",
+    "edukasi keamanan siber",
+    "laporan phishing",
+    "bssn",
+    "komdigi",
+]
+domain_hints = ["klikbca", "brimo", "livin", "mybca", "danakaget", "tarif-bank", "verif-akun"]
+mirror_patterns = ["(?:login|verif|auth|secure|update|klaim)[-_a-z0-9]{2,15}"]
+high_risk_tlds = [".xyz", ".top", ".site", ".online", ".icu", ".click", ".my.id", ".web.id"]
+url_paths = ["/(?:login|verif|otp|pin|auth|update|klaim|form)"]
+dom_signatures = ["kode otp", "pin transaksi", "nomor rekening", "nomor kartu", "kata sandi"]
+ad_markers = ["klaim sekarang", "batas waktu", "segera verifikasi"]
+outbound_ratio_threshold = 0.65
+min_score = 7
+curate_score = 10
+
+# ===GLOBAL/en===
+[categories.phishing]
+label = "Global Credential Phishing"
+strong = [
+    "verify your account",
+    "account suspended",
+    "unusual sign-in activity",
+    "confirm your identity",
+    "enter verification code",
+]
+medium = [
+    "security alert",
+    "update billing",
+    "password expired",
+]
+weak = [
+    "sign in",
+    "login",
+    "verify",
+]
+negative = [
+    "phishing awareness",
+    "security advisory",
+]
+min_score = 7
+curate_score = 10
+
+[harvester]
+enabled = true
+kind = "phish_typo"
+sites_per_run = 30
+max_sites = 150
+deep_pages = 1
