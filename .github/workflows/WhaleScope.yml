@@ -84,20 +84,23 @@ jobs:
 
       - name: Siapkan Konfigurasi dari EazyVault
         run: |
-          mkdir -p config config/categories data/Pool data/Suspicious data/Archive data/Curated data/state
+          mkdir -p config/categories data/Pool data/Suspicious data/Archive data/Curated data/state
 
+          # Salin template bawaan repo jika ada
           for tpl_dir in config.example config_example example_config examples templates _config; do
             if [ -d "$tpl_dir" ]; then
               cp -rn "$tpl_dir"/* config/ 2>/dev/null || cp -r "$tpl_dir"/* config/
             fi
           done
 
+          # Konversi file .example.toml ke .toml jika belum ada
           for ex in config/*.example.toml *.example.toml; do
             [ -e "$ex" ] || continue
             target_name="$(basename "$ex" .example.toml).toml"
             [ -f "config/$target_name" ] || cp -f "$ex" "config/$target_name"
           done
 
+          # Timpa dengan konfigurasi privat dari EazyVault
           for vdir in "_vault" "_vault/config" "_vault/_config"; do
             [ -d "$vdir" ] || continue
             if [ -d "$vdir/categories" ]; then
@@ -119,10 +122,11 @@ jobs:
 
           rm -rf _vault
 
+          # Pastikan config/whalescope.toml tersedia
           if [ ! -f "config/whalescope.toml" ]; then
             FOUND_CFG=$(find . -maxdepth 3 -name "whalescope*.toml" | head -n 1)
             if [ -n "$FOUND_CFG" ]; then
-              cp -f "$FOUND_CFG" config/whalescope.toml
+              cp -f "$FOUND_CFG" "config/whalescope.toml"
             else
               echo "[ERROR] config/whalescope.toml tidak ditemukan!"
               exit 1
@@ -153,13 +157,18 @@ jobs:
         run: |
           git clone --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/lonion-1/Vault.git" _vault_in
 
-          # Sinkronkan Allowlist & Pool/Suspicious existing dari Vault bila tersedia
+          # Sinkronkan Allowlist & Pool/Suspicious existing dari folder WhaleScope di Vault
           if [ -f "_vault_in/WhaleScope/Allowlist.txt" ]; then
             cp -f "_vault_in/WhaleScope/Allowlist.txt" "data/Allowlist.txt"
+          elif [ -f "_vault_in/Allowlist.txt" ]; then
+            cp -f "_vault_in/Allowlist.txt" "data/Allowlist.txt"
           fi
+
           for sub in Pool Suspicious; do
             if [ -d "_vault_in/WhaleScope/$sub" ]; then
               cp -rf "_vault_in/WhaleScope/$sub/"*.jsonl "data/$sub/" 2>/dev/null || true
+            elif [ -d "_vault_in/$sub" ]; then
+              cp -rf "_vault_in/$sub/"*.jsonl "data/$sub/" 2>/dev/null || true
             fi
           done
 
@@ -388,4 +397,3 @@ jobs:
             sleep 5
           done
           exit 1
-          
