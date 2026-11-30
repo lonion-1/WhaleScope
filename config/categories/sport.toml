@@ -1,0 +1,60 @@
+[meta]
+enabled = true
+label = "Live Streaming Olahraga Ilegal & Iklan Bola"
+min_pillars = 2
+min_illegal_score = 7
+veto_legal_threshold = 6
+
+# ===ID/id===
+[categories.sport]
+label = "Live Bola / Olahraga Ilegal Indonesia"
+strong = [
+    "live streaming bola gratis",
+    "nonton bola gratis",
+    "nobartv",
+    "jala live",
+    "jalalive",
+    "yalla shoot",
+    "score808",
+    "koora live",
+]
+medium = [
+    "jadwal siaran langsung",
+    "link streaming bola",
+    "server hd bola",
+    "liga inggris live",
+    "timnas live streaming",
+]
+weak = [
+    "live",
+    "streaming",
+    "bola",
+    "match",
+    "kickoff",
+]
+negative = [
+    "vidio",
+    "rcti+",
+    "vision+",
+    "bein sports",
+    "mola tv",
+]
+domain_hints = ["nobar", "jalalive", "yallashoot", "score808", "koora", "livebola", "streambola"]
+mirror_patterns = ["(?:nobar|jala|yalla|score|bola)[0-9]{1,3}"]
+high_risk_tlds = [".xyz", ".site", ".online", ".icu", ".live", ".stream", ".tv"]
+url_paths = ["/(?:live|match|stream|bola|jadwal|channel)/"]
+dom_signatures = ["channel 1", "server live", "jadwal pertandingan", "live score"]
+ad_markers = ["sbobet", "parlay", "mix parlay", "slot", "gacor", "taruhan bola"]
+outbound_ratio_threshold = 0.40
+min_score = 7
+curate_score = 10
+
+[harvester]
+enabled = true
+kind = "media_stream"
+sites_per_run = 20
+max_sites = 90
+deep_pages = 2
+watch_path_regex = "/(?:live|match|stream|bola|jadwal|channel)[-/a-z0-9_]+"
+redirect_param_keys = ["url", "u", "target", "dest", "to", "go", "redir", "link"]
+seeds = []
