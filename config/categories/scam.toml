@@ -1,0 +1,56 @@
+[meta]
+enabled = true
+label = "Penipuan Investasi & Giveaway Palsu"
+min_pillars = 2
+min_illegal_score = 7
+veto_legal_threshold = 6
+
+# ===ID/id===
+[categories.scam]
+label = "Scam Investasi / Tugas / Giveaway Indonesia"
+strong = [
+    "profit pasti harian",
+    "titip dana trading",
+    "investasi bodong",
+    "misi like subscribe dibayar",
+    "giveaway resmi transfer dulu",
+    "lipat gandakan saldo",
+]
+medium = [
+    "komisi harian",
+    "saldo gratis",
+    "mentor trading",
+    "grup sinyal vip",
+    "biaya admin pencairan",
+]
+weak = [
+    "profit",
+    "investasi",
+    "giveaway",
+    "klaim hadiah",
+]
+negative = [
+    "waspada penipuan",
+    "satgas pasti",
+    "bappebti",
+    "ojk",
+    "edukasi investasi",
+]
+domain_hints = ["cuanpasti", "profitvip", "giveaway-resmi", "tugas-online", "trading-vip"]
+mirror_patterns = ["(?:profit|cuan|invest|giveaway)[0-9]{1,3}"]
+high_risk_tlds = [".xyz", ".top", ".vip", ".icu", ".click", ".online"]
+url_paths = ["/(?:register|join|vip|claim|hadiah|tugas)"]
+dom_signatures = ["paket investasi", "profit harian", "hubungi admin telegram"]
+ad_markers = ["pasti untung", "slot terbatas", "klaim sekarang"]
+outbound_ratio_threshold = 0.55
+min_score = 7
+curate_score = 10
+
+[harvester]
+enabled = true
+kind = "judol_gate"
+sites_per_run = 20
+max_sites = 100
+deep_pages = 2
+probe_paths = ["/daftar", "/register", "/claim", "/vip"]
+cta_keywords = ["gabung", "telegram", "whatsapp", "klaim", "daftar", "profit"]
