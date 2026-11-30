@@ -1,0 +1,391 @@
+name: WhaleScope
+# Copyright (c) 2026 EazyWhale (https://github.com/lonion-1)
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'Durasi maksimal (menit)'
+        type: string
+        default: '120'
+      cats:
+        description: 'Batasi kategori (koma, mis. comic,film,judol). Kosong = semua'
+        type: string
+        default: ''
+      include_suspicious:
+        description: 'Ikutkan antrean karantina Suspicious untuk audit ulang'
+        type: boolean
+        default: true
+      dry_run:
+        description: 'Dry-run (tidak menulis/mengunggah hasil apa pun)'
+        type: boolean
+        default: false
+  schedule:
+    # Berjalan 3 jam setelah jadwal WhaleScout agar antrean Candidates di Vault sudah siap
+    - cron: '40 20 */2 * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: secondgate-whalescope
+  cancel-in-progress: false
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Ambil isi repo
+        uses: actions/checkout@v4
+
+      - name: Cek ketersediaan token untuk mengambil
+        id: vault_check
+        env:
+          BINGO_TOKEN: ${{ secrets.BINGO }}
+          VAULT_TOKEN: ${{ secrets.SECRET_VAULT }}
+        run: |
+          if [ -n "$BINGO_TOKEN" ]; then
+            echo "config_available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "config_available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if [ -n "$VAULT_TOKEN" ]; then
+            echo "vault_available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "vault_available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Ambil konfigurasi privat dari EazyVault
+        if: steps.vault_check.outputs.config_available == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: lonion-1/EazyVault
+          token: ${{ secrets.BINGO }}
+          path: _vault
+
+      - name: Pasang Python 3.14
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Pasang dependensi Python
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f "pyproject.toml" ]; then
+            pip install -e .
+          elif [ -f "requirements.txt" ]; then
+            pip install -r requirements.txt
+          fi
+
+      - name: Siapkan Konfigurasi dari EazyVault
+        run: |
+          mkdir -p config config/categories data/Pool data/Suspicious data/Archive data/Curated data/state
+
+          for tpl_dir in config.example config_example example_config examples templates _config; do
+            if [ -d "$tpl_dir" ]; then
+              cp -rn "$tpl_dir"/* config/ 2>/dev/null || cp -r "$tpl_dir"/* config/
+            fi
+          done
+
+          for ex in config/*.example.toml *.example.toml; do
+            [ -e "$ex" ] || continue
+            target_name="$(basename "$ex" .example.toml).toml"
+            [ -f "config/$target_name" ] || cp -f "$ex" "config/$target_name"
+          done
+
+          for vdir in "_vault" "_vault/config" "_vault/_config"; do
+            [ -d "$vdir" ] || continue
+            if [ -d "$vdir/categories" ]; then
+              cp -rf "$vdir/categories/"*.toml config/categories/ 2>/dev/null || true
+            fi
+            for f in "$vdir"/*.toml; do
+              [ -e "$f" ] || continue
+              base="$(basename "$f")"
+              case "$base" in
+                film.toml|porn.toml|comic.toml|anime.toml|judol.toml|scam.toml|warez.toml|sport.toml|sports.toml|pinjol.toml|phishing.toml|forum.toml)
+                  cp -f "$f" "config/categories/$base"
+                  ;;
+                *)
+                  cp -f "$f" "config/$base"
+                  ;;
+              esac
+            done
+          done
+
+          rm -rf _vault
+
+          if [ ! -f "config/whalescope.toml" ]; then
+            FOUND_CFG=$(find . -maxdepth 3 -name "whalescope*.toml" | head -n 1)
+            if [ -n "$FOUND_CFG" ]; then
+              cp -f "$FOUND_CFG" config/whalescope.toml
+            else
+              echo "[ERROR] config/whalescope.toml tidak ditemukan!"
+              exit 1
+            fi
+          fi
+
+          echo "[INFO] Isi config/: $(ls -1 config)"
+          echo "[INFO] Isi config/categories/: $(ls -1 config/categories)"
+
+      - name: Pulihkan cache state dan arsip WhaleScope
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/state
+            data/Archive
+          key: whalescope-state-v1-${{ github.run_id }}
+          restore-keys: whalescope-state-v1-
+
+      - name: Pastikan direktori data dan state valid
+        run: |
+          mkdir -p data/Pool data/Suspicious data/Archive data/Curated data/state
+
+      - name: Tarik antrean Candidates & status terakhir dari Vault
+        if: steps.vault_check.outputs.vault_available == 'true'
+        env:
+          VAULT_TOKEN: ${{ secrets.SECRET_VAULT }}
+          CATS: ${{ inputs.cats }}
+        run: |
+          git clone --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/lonion-1/Vault.git" _vault_in
+
+          # Sinkronkan Allowlist & Pool/Suspicious existing dari Vault bila tersedia
+          if [ -f "_vault_in/WhaleScope/Allowlist.txt" ]; then
+            cp -f "_vault_in/WhaleScope/Allowlist.txt" "data/Allowlist.txt"
+          fi
+          for sub in Pool Suspicious; do
+            if [ -d "_vault_in/WhaleScope/$sub" ]; then
+              cp -rf "_vault_in/WhaleScope/$sub/"*.jsonl "data/$sub/" 2>/dev/null || true
+            fi
+          done
+
+          # Serap kandidat mentah hasil WhaleScout (Candidates/) ke data/Pool/<cat>.jsonl
+          if [ -d "_vault_in/Candidates" ]; then
+            python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from whalescope.config_loader import load_config
+          from whalescope.core.models import Sighting
+          from whalescope.output.storage import WhaleScopeStorage
+          from whalescope.text_utils import extract_safe_domain
+
+          cfg = load_config(Path("."))
+          storage = WhaleScopeStorage(cfg)
+          allowlist = storage.load_allowlist()
+          known = storage.known_domains()
+
+          raw_cats = os.environ.get("CATS", "").strip()
+          allowed_cats = {c.strip().lower() for c in raw_cats.split(",") if c.strip()}
+
+          cand_dir = Path("_vault_in/Candidates")
+          sightings: list[Sighting] = []
+
+          for fpath in sorted(cand_dir.rglob("*")):
+              if not fpath.is_file():
+                  continue
+              default_cat = fpath.stem.lower()
+              if default_cat == "sports":
+                  default_cat = "sport"
+              for line in fpath.read_text(encoding="utf-8", errors="ignore").splitlines():
+                  s = line.strip()
+                  if not s or s.startswith("#"):
+                      continue
+                  raw_d = s
+                  cat = default_cat
+                  pts = 3
+                  src = "whalescout"
+                  note = ""
+                  locale = ""
+                  if s.startswith("{"):
+                      try:
+                          obj = json.loads(s)
+                          raw_d = str(obj.get("d") or obj.get("domain") or "").strip()
+                          cat = str(obj.get("cat") or obj.get("category") or default_cat).strip().lower()
+                          if cat == "sports":
+                              cat = "sport"
+                          pts = int(obj.get("s") or obj.get("score") or 3)
+                          src = str(obj.get("src") or "whalescout")
+                          note = str(obj.get("note") or "")
+                          locale = str(obj.get("locale") or "")
+                      except Exception:
+                          continue
+                  if allowed_cats and cat not in allowed_cats:
+                      continue
+                  if cat not in cfg.categories:
+                      cat = "judol"
+                  dom = extract_safe_domain(
+                      raw_d,
+                      protected_domains=cfg.protected_domains,
+                      protected_suffixes=cfg.protected_suffixes,
+                      free_hosts=cfg.free_hosts,
+                      multi_tlds=cfg.multi_tlds,
+                      allowlist=allowlist,
+                  )
+                  if not dom or dom in known:
+                      continue
+                  known.add(dom)
+                  sightings.append(
+                      Sighting(
+                          domain=dom,
+                          source=src,
+                          pts=pts,
+                          note=note,
+                          cat=cat,
+                          locale=locale,
+                      )
+                  )
+
+          added = storage.enqueue_sightings(sightings)
+          print(f"[INFO] Intake dari Vault/Candidates selesai: {added} kandidat baru masuk ke Pool.")
+          PY
+          else
+            echo "[INFO] Folder Candidates di Vault belum ada, lanjut ke harvester & audit."
+          fi
+
+          rm -rf _vault_in
+
+      - name: Jalankan Harvester Independen per Target
+        env:
+          MINS: ${{ inputs.minutes }}
+          CATS: ${{ inputs.cats }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          TOTAL_SECS="$(( ${MINS:-120} * 60 ))"
+          # Alokasikan 30% anggaran waktu untuk harvester aktif per target
+          HARVEST_BUDGET="$(( TOTAL_SECS * 30 / 100 ))"
+          [ "$HARVEST_BUDGET" -lt 60 ] && HARVEST_BUDGET=60
+
+          DRY_FLAG=()
+          [ "$DRY_RUN" = "true" ] && DRY_FLAG+=(--dry-run)
+
+          if [ -n "$CATS" ]; then
+            IFS=',' read -ra TARGET_LIST <<< "$CATS"
+            COUNT="${#TARGET_LIST[@]}"
+            PER_TARGET="$(( HARVEST_BUDGET / (COUNT > 0 ? COUNT : 1) ))"
+            [ "$PER_TARGET" -lt 30 ] && PER_TARGET=30
+            for raw_cat in "${TARGET_LIST[@]}"; do
+              cat_clean="$(echo "$raw_cat" | xargs)"
+              [ -z "$cat_clean" ] && continue
+              echo "[START] Menjalankan whalescope harvest --target ${cat_clean} (budget: ${PER_TARGET}s)..."
+              python3 -u -m whalescope.cli harvest --target "$cat_clean" --budget "$PER_TARGET" "${DRY_FLAG[@]}"
+            done
+          else
+            echo "[START] Menjalankan whalescope harvest --all (budget: ${HARVEST_BUDGET}s)..."
+            python3 -u -m whalescope.cli harvest --all --budget "$HARVEST_BUDGET" "${DRY_FLAG[@]}"
+          fi
+
+      - name: Jalankan Audit Mendalam & Contrastive 4-Pillar Gatekeeper
+        env:
+          MINS: ${{ inputs.minutes }}
+          CATS: ${{ inputs.cats }}
+          INC_SUSP: ${{ inputs.include_suspicious }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          TOTAL_SECS="$(( ${MINS:-120} * 60 ))"
+          # Alokasikan 55% anggaran waktu utama untuk pengejaran redirect dalam & Gatekeeper
+          AUDIT_BUDGET="$(( TOTAL_SECS * 55 / 100 ))"
+          [ "$AUDIT_BUDGET" -lt 120 ] && AUDIT_BUDGET=120
+
+          COMMON_ARGS=(--limit 250 --concurrency 8)
+          [ "$INC_SUSP" = "true" ] && COMMON_ARGS+=(--include-suspicious)
+          [ "$DRY_RUN" = "true" ] && COMMON_ARGS+=(--dry-run)
+
+          if [ -n "$CATS" ]; then
+            IFS=',' read -ra TARGET_LIST <<< "$CATS"
+            COUNT="${#TARGET_LIST[@]}"
+            PER_TARGET="$(( AUDIT_BUDGET / (COUNT > 0 ? COUNT : 1) ))"
+            [ "$PER_TARGET" -lt 45 ] && PER_TARGET=45
+            for raw_cat in "${TARGET_LIST[@]}"; do
+              cat_clean="$(echo "$raw_cat" | xargs)"
+              [ -z "$cat_clean" ] && continue
+              echo "[START] Menjalankan whalescope audit --target ${cat_clean} (budget: ${PER_TARGET}s)..."
+              python3 -u -m whalescope.cli audit --target "$cat_clean" --budget "$PER_TARGET" "${COMMON_ARGS[@]}"
+            done
+          else
+            echo "[START] Menjalankan whalescope audit semua kategori (budget: ${AUDIT_BUDGET}s)..."
+            python3 -u -m whalescope.cli audit --budget "$AUDIT_BUDGET" "${COMMON_ARGS[@]}"
+          fi
+
+      - name: Tahap Akhir (Slow-Lane) Pemantauan CT Logs & Ekspor Curated
+        env:
+          MINS: ${{ inputs.minutes }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          TOTAL_SECS="$(( ${MINS:-120} * 60 ))"
+          # Sisa 15% anggaran waktu di tahap paling akhir untuk crt.sh / CT Logs
+          CT_BUDGET="$(( TOTAL_SECS * 15 / 100 ))"
+          [ "$CT_BUDGET" -lt 45 ] && CT_BUDGET=45
+
+          DRY_FLAG=()
+          [ "$DRY_RUN" = "true" ] && DRY_FLAG+=(--dry-run)
+
+          echo "[START] Menjalankan tahap akhir whalescope ct-scan (budget: ${CT_BUDGET}s)..."
+          python3 -u -m whalescope.cli ct-scan --budget "$CT_BUDGET" "${DRY_FLAG[@]}"
+
+          if [ "$DRY_RUN" != "true" ]; then
+            echo "[START] Mengekspor daftar blokir bersih Curated/*.txt..."
+            python3 -u -m whalescope.cli export
+          fi
+
+      - name: Simpan cache state dan arsip WhaleScope
+        if: always() && !inputs.dry_run
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/state
+            data/Archive
+          key: whalescope-state-v1-${{ github.run_id }}
+
+      - name: Simpan hasil WhaleScope ke Vault (Private)
+        if: ${{ !inputs.dry_run && steps.vault_check.outputs.vault_available == 'true' }}
+        env:
+          VAULT_TOKEN: ${{ secrets.SECRET_VAULT }}
+        run: |
+          if [ ! -d "data" ]; then
+            echo "[INFO] Folder data tidak ditemukan, tidak ada yang di-commit."
+            exit 0
+          fi
+
+          git clone "https://x-access-token:${VAULT_TOKEN}@github.com/lonion-1/Vault.git" _vault_out
+
+          mkdir -p _vault_out/WhaleScope/Pool \
+                   _vault_out/WhaleScope/Suspicious \
+                   _vault_out/WhaleScope/Curated
+
+          [ -f "data/Allowlist.txt" ] && cp -f "data/Allowlist.txt" "_vault_out/WhaleScope/Allowlist.txt"
+          cp -rf data/Pool/*.jsonl "_vault_out/WhaleScope/Pool/" 2>/dev/null || true
+          cp -rf data/Suspicious/*.jsonl "_vault_out/WhaleScope/Suspicious/" 2>/dev/null || true
+          cp -rf data/Curated/*.txt "_vault_out/WhaleScope/Curated/" 2>/dev/null || true
+          [ -f "data/state/last_run_report.json" ] && cp -f "data/state/last_run_report.json" "_vault_out/WhaleScope/last_run_report.json"
+
+          cd _vault_out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          BRANCH=$(git rev-parse --abbrev-ref HEAD)
+
+          for i in 1 2 3; do
+            git fetch origin "$BRANCH"
+            git reset --soft "origin/$BRANCH"
+            git reset HEAD -- .
+            git add WhaleScope
+
+            if git diff --staged --quiet; then
+              echo "Tidak ada pembaruan WhaleScope untuk Vault."
+              exit 0
+            fi
+
+            git commit -m "chore(whalescope): perbarui hasil audit & curated blocklist [skip ci]"
+            if git push origin "HEAD:$BRANCH"; then
+              echo "[SUCCESS] Berhasil push hasil WhaleScope ke Vault."
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+          
