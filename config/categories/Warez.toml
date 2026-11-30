@@ -1,0 +1,85 @@
+[meta]
+enabled = true
+label = "Software Bajakan / Crack / Safelink Berbahaya"
+min_pillars = 2
+min_illegal_score = 7
+veto_legal_threshold = 6
+
+# ===ID/id===
+[categories.warez]
+label = "Warez / Crack Indonesia"
+strong = [
+    "full crack gratis",
+    "download crack",
+    "serial key gratis",
+    "keygen terbaru",
+    "bagas31",
+    "kuyhaa",
+    "yasir252",
+    "gigapurbalingga",
+]
+medium = [
+    "full version gratis",
+    "pre-activated",
+    "patch activator",
+    "password rar",
+    "matikan antivirus",
+]
+weak = [
+    "crack",
+    "patch",
+    "keygen",
+    "serial",
+    "repack",
+]
+negative = [
+    "lisensi resmi",
+    "open source",
+    "github",
+    "microsoft store",
+]
+domain_hints = ["crack", "keygen", "warez", "bagas31", "kuyhaa", "repack", "fullversion"]
+mirror_patterns = ["(?:crack|warez|repack|soft)[0-9]{1,3}"]
+high_risk_tlds = [".xyz", ".site", ".online", ".icu", ".click", ".top"]
+url_paths = ["/(?:download|unduh|crack|repack|safelink|get-link)/"]
+dom_signatures = ["cara instalasi", "matikan antivirus", "link download", "password extract"]
+ad_markers = ["slot", "gacor", "safelink", "lanjutkan", "visit link"]
+outbound_ratio_threshold = 0.45
+min_score = 7
+curate_score = 10
+
+# ===GLOBAL/en===
+[categories.warez]
+label = "Global Warez / Cracked Software"
+strong = [
+    "free download full crack",
+    "cracked software",
+    "license key generator",
+    "fitgirl repack",
+]
+medium = [
+    "pre-activated",
+    "torrent magnet",
+    "activator",
+]
+weak = [
+    "crack",
+    "patch",
+    "repack",
+]
+negative = [
+    "official release",
+    "apache license",
+]
+min_score = 7
+curate_score = 10
+
+[harvester]
+enabled = true
+kind = "warez"
+sites_per_run = 20
+max_sites = 90
+deep_pages = 2
+download_path_regex = "/(?:download|unduh|crack|repack|safelink|get|go)[-/a-z0-9_]+"
+redirect_param_keys = ["url", "u", "target", "dest", "to", "go", "redir", "link", "id"]
+seeds = []
