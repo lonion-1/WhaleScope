@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.cache/
+/*.toml
+/config/*.toml
+!pyproject.toml
+*.toml
+_vault/
+benign_pool.txt
+ 
+# Allow new runtime configuration files to be versioned.
+!/config/
+!/config/*.toml
+!/config/categories/
+!/config/categories/*.toml
