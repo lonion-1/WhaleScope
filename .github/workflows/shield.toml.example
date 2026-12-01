@@ -1,0 +1,18 @@
+# Simpan sebagai shield.toml di REPO PRIVAT (repo config), jangan di repo publik.
+# Badger menariknya ke RAM, menyensor semua nilai string di bawah ini di log, lalu menghapusnya.
+
+[groq]
+api_key = "gsk_ISI_API_KEY_GROQ"
+# Cek daftar model terbaru di console.groq.com/docs/models.
+# Kalau kosong, dipakai llama-3.1-8b-instant. Free tier dibatasi token/menit, model kecil sudah cukup.
+model = "llama-3.1-8b-instant"
+# enabled = false   # matikan AI tapi tetap kirim ping teks cadangan
+
+[ntfy]
+url = "https://ntfy.sh"          # atau server ntfy milikmu sendiri (wajib https)
+# Anggap topik seperti password: panjang & acak. Siapa pun yang tahu topiknya bisa membaca/mengirim.
+topic = "ganti-dengan-topik-acak-minimal-20-karakter"
+# token = "tk_..."               # isi kalau topik diproteksi / server pribadi
+
+[shield]
+notify_ok = true                 # ping juga saat crawler sukses (prioritas rendah, tanpa AI)
