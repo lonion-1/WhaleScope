@@ -38,35 +38,12 @@ jobs:
     timeout-minutes: 330
     env:
       PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Ambil isi repo
         uses: actions/checkout@v4
-
-      - name: Cek ketersediaan token untuk mengambil
-        id: vault_check
-        env:
-          BINGO_TOKEN: ${{ secrets.BINGO }}
-          VAULT_TOKEN: ${{ secrets.SECRET_VAULT }}
-        run: |
-          if [ -n "$BINGO_TOKEN" ]; then
-            echo "config_available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "config_available=false" >> "$GITHUB_OUTPUT"
-          fi
-
-          if [ -n "$VAULT_TOKEN" ]; then
-            echo "vault_available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "vault_available=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Ambil konfigurasi privat dari EazyVault
-        if: steps.vault_check.outputs.config_available == 'true'
-        uses: actions/checkout@v4
         with:
-          repository: lonion-1/EazyVault
-          token: ${{ secrets.BINGO }}
-          path: _vault
+          persist-credentials: false
 
       - name: Pasang Python 3.14
         uses: actions/setup-python@v6
@@ -94,42 +71,141 @@ jobs:
             exit 1
           fi
 
-      - name: Siapkan Konfigurasi dari EazyVault
+      - name: 1. Siapkan Ruang Terisolasi di RAM (/dev/shm) & Cek Token
+        id: vault_check
+        env:
+          BINGO_TOKEN: ${{ secrets.BINGO }}
+          VAULT_TOKEN: ${{ secrets.SECRET_VAULT }}
         run: |
-          mkdir -p config/whalescope/categories data/Pool data/Suspicious data/Archive data/Curated data/state
+          set -euo pipefail
+          set +x
+
+          if [ -n "$BINGO_TOKEN" ]; then
+            echo "::add-mask::$BINGO_TOKEN"
+            echo "config_available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "config_available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if [ -n "$VAULT_TOKEN" ]; then
+            echo "::add-mask::$VAULT_TOKEN"
+            echo "vault_available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "vault_available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          # Tolak jika debug logging aktif agar secret tidak bocor
+          if [ "${RUNNER_DEBUG:-0}" = "1" ]; then
+            echo "::error::[BADGER-GUARD] Debug logging aktif, eksekusi dibatalkan."
+            exit 1
+          fi
+
+          # Fail-closed: pastikan /dev/shm benar-benar RAM (tmpfs)
+          if [ "$(stat -f -c %T /dev/shm)" != "tmpfs" ]; then
+            echo "::error::[BADGER-GUARD] /dev/shm bukan tmpfs, dibatalkan."
+            exit 1
+          fi
+
+          VAULT_DIR="/dev/shm/whalescope_$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+          mkdir -p "$VAULT_DIR/eazyvault" "$VAULT_DIR/config/whalescope/categories"
+          chmod 700 "$VAULT_DIR"
+          echo "vault_dir=$VAULT_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: 2. Ambil Konfigurasi Privat dari EazyVault ke RAM
+        if: steps.vault_check.outputs.config_available == 'true'
+        env:
+          BINGO_TOKEN: ${{ secrets.BINGO }}
+          VAULT_DIR: ${{ steps.vault_check.outputs.vault_dir }}
+        run: |
+          set -euo pipefail
+          set +x
+
+          AUTH_BINGO="$(printf 'x-access-token:%s' "$BINGO_TOKEN" | base64 -w0)"
+          echo "::add-mask::$AUTH_BINGO"
+          GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH_BINGO" \
+            git clone --depth 1 --single-branch --no-tags --quiet \
+            "https://github.com/lonion-1/EazyVault.git" "$VAULT_DIR/eazyvault" 2>/dev/null \
+            || { echo "::error::Gagal menarik EazyVault"; exit 1; }
+          rm -rf "$VAULT_DIR/eazyvault/.git"
+
+      - name: 3. Susun Konfigurasi di RAM & Masking Otomatis
+        env:
+          VAULT_DIR: ${{ steps.vault_check.outputs.vault_dir }}
+        run: |
+          set -euo pipefail
+          CFG_ROOT="$VAULT_DIR/config"
+          CFG_WS="$CFG_ROOT/whalescope"
+
+          mkdir -p config data/Pool data/Suspicious data/Archive data/Curated data/state
 
           # Salin template bawaan repo jika ada (untuk fallback saat secret tidak tersedia)
           for tpl_dir in config.example config_example example_config examples templates _config; do
             if [ -d "$tpl_dir/whalescope" ]; then
-              cp -rn "$tpl_dir/whalescope/"* config/whalescope/ 2>/dev/null || cp -r "$tpl_dir/whalescope/"* config/whalescope/
+              cp -rn "$tpl_dir/whalescope/"* "$CFG_WS/" 2>/dev/null || cp -r "$tpl_dir/whalescope/"* "$CFG_WS/"
             elif [ -d "$tpl_dir" ]; then
-              cp -rn "$tpl_dir/"* config/whalescope/ 2>/dev/null || cp -r "$tpl_dir/"* config/whalescope/
+              cp -rn "$tpl_dir/"* "$CFG_WS/" 2>/dev/null || cp -r "$tpl_dir/"* "$CFG_WS/"
             fi
           done
 
           # Konversi file .example.toml bawaan jika belum tertimpa
-          find config/whalescope -name "*.example.toml" -type f | while read -r ex; do
+          find "$CFG_WS" -name "*.example.toml" -type f | while read -r ex; do
             target="${ex%.example.toml}.toml"
             [ -f "$target" ] || mv -f "$ex" "$target"
           done
 
+          # Ambil shield.toml ke root config RAM (agar terbaca otomatis oleh Shield)
+          for sfile in "$VAULT_DIR/eazyvault/shield.toml" "$VAULT_DIR/eazyvault/config/shield.toml" "$VAULT_DIR/eazyvault/_config/shield.toml"; do
+            if [ -f "$sfile" ]; then
+              cp -f "$sfile" "$CFG_ROOT/shield.toml"
+              break
+            fi
+          done
+
           # Ambil khusus folder whalescope dari EazyVault tanpa mencampur config repo lain
-          if [ -d "_vault/config/whalescope" ]; then
-            cp -rf _vault/config/whalescope/* config/whalescope/
-          elif [ -d "_vault/whalescope" ]; then
-            cp -rf _vault/whalescope/* config/whalescope/
+          if [ -d "$VAULT_DIR/eazyvault/config/whalescope" ]; then
+            cp -rf "$VAULT_DIR/eazyvault/config/whalescope/"* "$CFG_WS/"
+          elif [ -d "$VAULT_DIR/eazyvault/whalescope" ]; then
+            cp -rf "$VAULT_DIR/eazyvault/whalescope/"* "$CFG_WS/"
           fi
 
-          rm -rf _vault
+          # Buat symlink config/whalescope -> RAM agar load_config(Path(".")) tetap bekerja normal
+          rm -rf config/whalescope
+          ln -s "$CFG_WS" config/whalescope
 
           # Pastikan file config utama & kategori di config/whalescope/ tidak kosong
-          if [ -z "$(find config/whalescope -maxdepth 2 -name '*.toml' -print -quit)" ]; then
+          if [ -z "$(find "$CFG_WS" -maxdepth 2 -name '*.toml' -print -quit)" ]; then
             echo "[ERROR] File konfigurasi .toml di dalam config/whalescope/ tidak ditemukan!"
             exit 1
           fi
 
-          echo "[INFO] Isi config/whalescope/: $(ls -1 config/whalescope)"
-          echo "[INFO] Isi config/whalescope/categories/: $(ls -1 config/whalescope/categories)"
+          # Masking seluruh nilai string sensitif di semua file .toml di RAM
+          python3 - <<'PY'
+          import os, tomllib
+          from pathlib import Path
+
+          cfg_root = Path(os.environ["VAULT_DIR"]) / "config"
+          def mask_values(obj):
+              if isinstance(obj, dict):
+                  for v in obj.values(): mask_values(v)
+              elif isinstance(obj, list):
+                  for v in obj: mask_values(v)
+              elif isinstance(obj, str) and len(obj.strip()) >= 6:
+                  for line in obj.splitlines():
+                      if line.strip():
+                          print(f"::add-mask::{line.strip()}")
+
+          for toml_file in cfg_root.rglob("*.toml"):
+              try:
+                  data = tomllib.loads(toml_file.read_text(encoding="utf-8"))
+                  mask_values(data)
+              except Exception:
+                  pass
+          PY
+
+          echo "[INFO] Isi config/whalescope/ (RAM): $(ls -1 "$CFG_WS")"
+          echo "[INFO] Isi config/whalescope/categories/ (RAM): $(ls -1 "$CFG_WS/categories")"
 
       - name: Pulihkan cache state dan arsip WhaleScope
         uses: actions/cache/restore@v4
@@ -148,27 +224,38 @@ jobs:
         if: steps.vault_check.outputs.vault_available == 'true'
         env:
           VAULT_TOKEN: ${{ secrets.SECRET_VAULT }}
+          VAULT_DIR: ${{ steps.vault_check.outputs.vault_dir }}
           CATS: ${{ inputs.cats }}
         run: |
-          git clone --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/lonion-1/Vault.git" _vault_in
+          set -euo pipefail
+          set +x
+
+          AUTH_VAULT="$(printf 'x-access-token:%s' "$VAULT_TOKEN" | base64 -w0)"
+          echo "::add-mask::$AUTH_VAULT"
+          GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH_VAULT" \
+            git clone --depth 1 --single-branch --no-tags --quiet \
+            "https://github.com/lonion-1/Vault.git" "$VAULT_DIR/vault_in" 2>/dev/null \
+            || { echo "::error::Gagal menarik Vault"; exit 1; }
 
           # Sinkronkan Allowlist & Pool/Suspicious existing dari folder WhaleScope di Vault
-          if [ -f "_vault_in/WhaleScope/Allowlist.txt" ]; then
-            cp -f "_vault_in/WhaleScope/Allowlist.txt" "data/Allowlist.txt"
-          elif [ -f "_vault_in/Allowlist.txt" ]; then
-            cp -f "_vault_in/Allowlist.txt" "data/Allowlist.txt"
+          if [ -f "$VAULT_DIR/vault_in/WhaleScope/Allowlist.txt" ]; then
+            cp -f "$VAULT_DIR/vault_in/WhaleScope/Allowlist.txt" "data/Allowlist.txt"
+          elif [ -f "$VAULT_DIR/vault_in/Allowlist.txt" ]; then
+            cp -f "$VAULT_DIR/vault_in/Allowlist.txt" "data/Allowlist.txt"
           fi
 
           for sub in Pool Suspicious; do
-            if [ -d "_vault_in/WhaleScope/$sub" ]; then
-              cp -rf "_vault_in/WhaleScope/$sub/"*.jsonl "data/$sub/" 2>/dev/null || true
-            elif [ -d "_vault_in/$sub" ]; then
-              cp -rf "_vault_in/$sub/"*.jsonl "data/$sub/" 2>/dev/null || true
+            if [ -d "$VAULT_DIR/vault_in/WhaleScope/$sub" ]; then
+              cp -rf "$VAULT_DIR/vault_in/WhaleScope/$sub/"*.jsonl "data/$sub/" 2>/dev/null || true
+            elif [ -d "$VAULT_DIR/vault_in/$sub" ]; then
+              cp -rf "$VAULT_DIR/vault_in/$sub/"*.jsonl "data/$sub/" 2>/dev/null || true
             fi
           done
 
           # Serap kandidat mentah hasil WhaleScout (Candidates/) ke data/Pool/<cat>.jsonl
-          if [ -d "_vault_in/Candidates" ]; then
+          if [ -d "$VAULT_DIR/vault_in/Candidates" ]; then
             python3 - <<'PY'
           import json
           import os
@@ -186,7 +273,7 @@ jobs:
           raw_cats = os.environ.get("CATS", "").strip()
           allowed_cats = {c.strip().lower() for c in raw_cats.split(",") if c.strip()}
 
-          cand_dir = Path("_vault_in/Candidates")
+          cand_dir = Path(os.environ["VAULT_DIR"]) / "vault_in" / "Candidates"
           sightings: list[Sighting] = []
 
           for fpath in sorted(cand_dir.rglob("*")):
@@ -251,9 +338,10 @@ jobs:
             echo "[INFO] Folder Candidates di Vault belum ada, lanjut ke harvester & audit."
           fi
 
-          rm -rf _vault_in
+          rm -rf "$VAULT_DIR/vault_in"
 
       - name: Jalankan Harvester Independen per Target
+        id: step_harvest
         env:
           MINS: ${{ inputs.minutes }}
           CATS: ${{ inputs.cats }}
@@ -284,6 +372,7 @@ jobs:
           fi
 
       - name: Jalankan Audit Mendalam & Contrastive 4-Pillar Gatekeeper
+        id: step_audit
         env:
           MINS: ${{ inputs.minutes }}
           CATS: ${{ inputs.cats }}
@@ -316,6 +405,7 @@ jobs:
           fi
 
       - name: Tahap Akhir (Slow-Lane) Pemantauan CT Logs & Ekspor Curated
+        id: step_ct_export
         env:
           MINS: ${{ inputs.minutes }}
           DRY_RUN: ${{ inputs.dry_run }}
@@ -346,28 +436,40 @@ jobs:
           key: whalescope-state-v1-${{ github.run_id }}
 
       - name: Simpan hasil WhaleScope ke Vault (Private)
+        id: step_push
         if: ${{ !inputs.dry_run && steps.vault_check.outputs.vault_available == 'true' }}
         env:
           VAULT_TOKEN: ${{ secrets.SECRET_VAULT }}
+          VAULT_DIR: ${{ steps.vault_check.outputs.vault_dir }}
         run: |
+          set -euo pipefail
+          set +x
+
           if [ ! -d "data" ]; then
             echo "[INFO] Folder data tidak ditemukan, tidak ada yang di-commit."
             exit 0
           fi
 
-          git clone "https://x-access-token:${VAULT_TOKEN}@github.com/lonion-1/Vault.git" _vault_out
+          AUTH_VAULT="$(printf 'x-access-token:%s' "$VAULT_TOKEN" | base64 -w0)"
+          echo "::add-mask::$AUTH_VAULT"
+          export GIT_TERMINAL_PROMPT=0
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH_VAULT"
 
-          mkdir -p _vault_out/WhaleScope/Pool \
-                   _vault_out/WhaleScope/Suspicious \
-                   _vault_out/WhaleScope/Curated
+          git clone --quiet "https://github.com/lonion-1/Vault.git" "$VAULT_DIR/vault_out" 2>/dev/null
 
-          [ -f "data/Allowlist.txt" ] && cp -f "data/Allowlist.txt" "_vault_out/WhaleScope/Allowlist.txt"
-          cp -rf data/Pool/*.jsonl "_vault_out/WhaleScope/Pool/" 2>/dev/null || true
-          cp -rf data/Suspicious/*.jsonl "_vault_out/WhaleScope/Suspicious/" 2>/dev/null || true
-          cp -rf data/Curated/*.txt "_vault_out/WhaleScope/Curated/" 2>/dev/null || true
-          [ -f "data/state/last_run_report.json" ] && cp -f "data/state/last_run_report.json" "_vault_out/WhaleScope/last_run_report.json"
+          mkdir -p "$VAULT_DIR/vault_out/WhaleScope/Pool" \
+                   "$VAULT_DIR/vault_out/WhaleScope/Suspicious" \
+                   "$VAULT_DIR/vault_out/WhaleScope/Curated"
 
-          cd _vault_out
+          [ -f "data/Allowlist.txt" ] && cp -f "data/Allowlist.txt" "$VAULT_DIR/vault_out/WhaleScope/Allowlist.txt"
+          cp -rf data/Pool/*.jsonl "$VAULT_DIR/vault_out/WhaleScope/Pool/" 2>/dev/null || true
+          cp -rf data/Suspicious/*.jsonl "$VAULT_DIR/vault_out/WhaleScope/Suspicious/" 2>/dev/null || true
+          cp -rf data/Curated/*.txt "$VAULT_DIR/vault_out/WhaleScope/Curated/" 2>/dev/null || true
+          [ -f "data/state/last_run_report.json" ] && cp -f "data/state/last_run_report.json" "$VAULT_DIR/vault_out/WhaleScope/last_run_report.json"
+
+          cd "$VAULT_DIR/vault_out"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -392,3 +494,45 @@ jobs:
             sleep 5
           done
           exit 1
+
+      - name: 4. Triase AI & Kirim Notifikasi Shield (ntfy)
+        if: always() && hashFiles('.github/shield/secret.py') != ''
+        env:
+          VAULT_DIR: ${{ steps.vault_check.outputs.vault_dir }}
+          JOB_STATUS: ${{ job.status }}
+          HARVEST_OUTCOME: ${{ steps.step_harvest.outcome }}
+          AUDIT_OUTCOME: ${{ steps.step_audit.outcome }}
+          CT_OUTCOME: ${{ steps.step_ct_export.outcome }}
+          PUSH_OUTCOME: ${{ steps.step_push.outcome }}
+          SHIELD_REPO: ${{ github.repository }}
+          SHIELD_REF: ${{ github.ref_name }}
+          SHIELD_SHA: ${{ github.sha }}
+          SHIELD_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set +e
+          if [ "$JOB_STATUS" = "success" ]; then
+            STATUS="ok"
+            FACTS="WhaleScope selesai sukses. Harvest=${HARVEST_OUTCOME}, Audit=${AUDIT_OUTCOME}, CT/Export=${CT_OUTCOME}, Push=${PUSH_OUTCOME}."
+          elif [ "$JOB_STATUS" = "cancelled" ]; then
+            STATUS="cancelled"
+            FACTS="WhaleScope dihentikan atau timeout. Harvest=${HARVEST_OUTCOME}, Audit=${AUDIT_OUTCOME}, CT/Export=${CT_OUTCOME}, Push=${PUSH_OUTCOME}."
+          else
+            STATUS="failed"
+            FACTS="WhaleScope gagal. Status step -> Harvest: ${HARVEST_OUTCOME}, Audit: ${AUDIT_OUTCOME}, CT/Export: ${CT_OUTCOME}, Push: ${PUSH_OUTCOME}."
+          fi
+
+          SHIELD_FACTS="$FACTS" python3 .github/shield/secret.py --status "$STATUS" || true
+
+      - name: 5. Pemusnahan Jejak Instan di RAM & Disk
+        if: always()
+        env:
+          VAULT_DIR: ${{ steps.vault_check.outputs.vault_dir }}
+        run: |
+          rm -f config/whalescope
+          if [ -n "${VAULT_DIR:-}" ] && [ -d "$VAULT_DIR" ]; then
+            find "$VAULT_DIR" -type f -exec shred -u -z -n 1 {} + 2>/dev/null || true
+            rm -rf "$VAULT_DIR"
+          fi
+          rm -rf _vault _vault_in _vault_out config data/Pool data/Suspicious data/Curated data/Allowlist.txt
+          rm -rf ~/.cache ~/.gitconfig 2>/dev/null || true
+          echo "[CLEANUP] RAM & Workspace bersih."
